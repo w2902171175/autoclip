@@ -390,21 +390,17 @@ def test_scene_video_graph_window_layout_does_not_force_portrait_canvas_on_lands
     assert '1920' in graph and '1080' in graph
 
 
-def test_local_editorial_overlay_removes_only_the_base_treatment():
-    grade = 'eq=contrast=1.04'
-    default, _ = html.composite_tail('base', 1, 1080, 1920, grade, template='editorial', total=3)
-    local, _ = html.composite_tail(
-        'base', 1, 1080, 1920, grade, template='editorial', total=3, local_overlay_only=True,
-    )
-    assert grade in default and '[scrim]' in default
-    assert grade not in local and '[scrim]' not in local
-    assert '[1:v]' in local and '[paced]' in local
+def test_wildcard_keeps_the_picture_while_editorial_keeps_its_original_treatment():
+    from backend.services.studio.templates.registry import override_user_templates_root
 
-    street, _ = html.composite_tail('base', 1, 1080, 1920, grade, template='street', total=3)
-    street_with_option, _ = html.composite_tail(
-        'base', 1, 1080, 1920, grade, template='street', total=3, local_overlay_only=True,
-    )
-    assert street_with_option == street
+    catalog = TEMPLATE_DIR.parents[3] / 'templates-catalog'
+    grade = 'eq=contrast=1.04'
+    editorial, _ = html.composite_tail('base', 1, 1080, 1920, grade, template='editorial', total=3)
+    with override_user_templates_root(catalog):
+        wildcard, _ = html.composite_tail('base', 1, 1080, 1920, 'null', template='wildcard', total=3)
+    assert grade in editorial and '[scrim]' in editorial
+    assert grade not in wildcard and '[scrim]' not in wildcard
+    assert '[1:v]' in wildcard and '[paced]' in wildcard
 
 
 def test_editorial_css_bounds_caption_and_accent_span_overflow():

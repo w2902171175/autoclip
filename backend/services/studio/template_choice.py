@@ -92,12 +92,12 @@ def manual_draft_template(state: dict) -> str | None:
     return value if _is_style(value) else None
 
 
-def manual_editorial_options(state: dict) -> dict | None:
-    if manual_draft_template(state) != 'editorial':
+def manual_wildcard_options(state: dict) -> dict | None:
+    if manual_draft_template(state) != 'wildcard':
         return None
     overrides = (state.get('plan') or {}).get('overrides') or {}
     owner = overrides if 'html_template' in overrides else state.get('generation') or {}
-    return owner.get('editorial_options')
+    return owner.get('wildcard_options')
 
 
 def restore_manual_draft_templates(state: dict) -> None:

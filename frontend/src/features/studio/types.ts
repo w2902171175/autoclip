@@ -1,4 +1,4 @@
-import type { EditorialOptions, HtmlTemplateChoice } from './editingStyle'
+import type { WildcardOptions, HtmlTemplateChoice } from './editingStyle'
 import type { AttemptReceipt } from '../../analytics/workflow'
 export type Goal = 'content' | 'highlight' | 'promo'
 export type Language = 'source' | 'zh' | 'en' | 'ja'
@@ -107,7 +107,7 @@ export interface Draft {
   parent_draft_id?: string | null; parent_revision?: number | null
   /** Automatic template packaging; kept as-is on save so edits never drop it. */
   html_template?: HtmlTemplateChoice | null
-  editorial_options?: EditorialOptions | null
+  wildcard_options?: WildcardOptions | null
   strip_caption_punctuation?: boolean
   packaging?: Packaging | null
   /** Reserved multi-track audio stems for Seed Audio 1.5 dubbing / SFX / BGM. */
@@ -223,7 +223,7 @@ export interface ImportOptions {
   duration: number | null; instruction: string
   portrait_style?: 'auto' | 'interview' | 'podcast'
   html_template?: string
-  editorial_options?: EditorialOptions | null
+  wildcard_options?: WildcardOptions | null
   workflow_mode?: 'clip' | 'auto_edit'
   motion_skin?: 'kinetic_frameless' | 'warm_paper_collage' | 'swiss_editorial'
   source_window?: SourceWindow | null

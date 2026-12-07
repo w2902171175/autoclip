@@ -215,13 +215,22 @@ class AudioTrack(BaseModel):
     provider: str = Field(default='', max_length=32)
 
 
-EditorialSubtitleAlignment = Literal['left', 'center', 'right']
+def _migrate_wildcard_options(value):
+    if isinstance(value, dict) and 'editorial_options' in value:
+        migrated = dict(value)
+        old = migrated.pop('editorial_options')
+        migrated.setdefault('wildcard_options', old)
+        return migrated
+    return value
 
 
-class EditorialOptions(BaseModel):
+WildcardSubtitleAlignment = Literal['left', 'center', 'right']
+
+
+class WildcardOptions(BaseModel):
     model_config = ConfigDict(extra='forbid')
     local_overlay_only: bool = False
-    subtitle_alignment: EditorialSubtitleAlignment = 'left'
+    subtitle_alignment: WildcardSubtitleAlignment = 'left'
 
 
 class Draft(BaseModel):
@@ -230,7 +239,7 @@ class Draft(BaseModel):
     @model_validator(mode='before')
     @classmethod
     def drop_removed_ending_review(cls, value):
-        return _without_removed_caption_keys(value, frozenset({'ending_review_required'}))
+        return _without_removed_caption_keys(_migrate_wildcard_options(value), frozenset({'ending_review_required'}))
 
     id: str = Field(pattern=r'^[a-zA-Z0-9_-]+$', max_length=100)
     title: str = Field(min_length=1, max_length=200)
@@ -258,7 +267,7 @@ class Draft(BaseModel):
     parent_revision: int | None = Field(default=None, ge=1)
     # Frozen import choice for standalone drafts. Platform versions own their render settings.
     html_template: str | None = None
-    editorial_options: EditorialOptions | None = None
+    wildcard_options: WildcardOptions | None = None
     creator_pack: dict | None = None
     packaging: Packaging | None = None
     # (top, bottom) of burned captions as fractions of the frame height, blurred out before layout:
@@ -424,11 +433,16 @@ class ImportOptions(BaseModel):
     max_clips: int | None = Field(default=None, ge=1, le=20)
     html_template: str | None = None
     recommended_template: str | None = None
-    editorial_options: EditorialOptions | None = None
+    wildcard_options: WildcardOptions | None = None
     workflow_mode: Literal['clip', 'auto_edit'] = 'clip'
     motion_skin: Literal['kinetic_frameless', 'warm_paper_collage', 'swiss_editorial'] = 'kinetic_frameless'
     branding: BrandingOptions = Field(default_factory=BrandingOptions)
     source_window: SourceWindow | None = None
+
+    @model_validator(mode='before')
+    @classmethod
+    def migrate_template_options(cls, value):
+        return _migrate_wildcard_options(value)
 
     @field_validator('html_template', 'recommended_template')
     @classmethod

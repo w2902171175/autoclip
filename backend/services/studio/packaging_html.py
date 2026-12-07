@@ -25,7 +25,7 @@ from pathlib import Path
 
 from backend.core.project_cancellation import JobStopped, ProjectDeleted, ServiceRestarted
 from backend.services.studio.features import flag_enabled
-from backend.services.studio.models import EditorialOptions
+from backend.services.studio.models import WildcardOptions
 from backend.services.studio.template_telemetry import host_facts, render_event
 from backend.services.video_encoder import SOFTWARE
 
@@ -252,7 +252,6 @@ def composite_tail(
     total: float = 0.0,
     back_overlay_index: int | None = None,
     matte_index: int | None = None,
-    local_overlay_only: bool = False,
 ) -> tuple[str, str]:
     """Grade the base, wash any declarative scrim, place overlays (with optional 3-layer subject matte), then any progress bar.
 
@@ -263,8 +262,6 @@ def composite_tail(
     """
     from backend.services.studio.templates import registry as template_registry
     scrim_spec = template_registry.get(template).base.scrim if template_registry.is_html_template(template) else None
-    if template == 'editorial' and local_overlay_only:
-        grade, scrim_spec = '', None
     scrim = _scrim_filter(width, height, scrim_spec) if scrim_spec else ''
     base = '[based]' if scrim else '[graded]'
     if matte_index is not None and back_overlay_index is not None:
@@ -700,7 +697,7 @@ def load_project_transcript(project_id: str):
         return None
 
 
-def prepare_overlay(project_id: str, template: str, packaging, duration: float, *, features: dict | None, safe_area: str = 'xiaohongshu', capture=None, clock=None, scenes=None, word_timing=None, creator_pack_overrides: dict | None = None, entry: str = 'index.html', editorial_options: EditorialOptions | None = None) -> OverlayJob:
+def prepare_overlay(project_id: str, template: str, packaging, duration: float, *, features: dict | None, safe_area: str = 'xiaohongshu', capture=None, clock=None, scenes=None, word_timing=None, creator_pack_overrides: dict | None = None, entry: str = 'index.html', wildcard_options: WildcardOptions | None = None) -> OverlayJob:
     """Capture the overlay, or return a classic result. This does not raise.
 
     ``capture(frame_count, fps)`` is the test seam. Without it, Playwright runs
@@ -736,8 +733,11 @@ def prepare_overlay(project_id: str, template: str, packaging, duration: float, 
         packaging,
         template,
     )
-    if template == 'editorial' and editorial_options is not None:
-        fill['editorial_options'] = editorial_options.model_dump()
+    if template == 'wildcard':
+        from backend.services.studio.templates.user_vars import resolved_vars
+        fill['vars'] = resolved_vars(template_registry.get(template))
+        if wildcard_options is not None:
+            fill['vars'].update(wildcard_options.model_dump())
     dest = (
         overlay_cache_path(project_id, template, fill, frames=frames, entry=entry)
         if entry != 'index.html'

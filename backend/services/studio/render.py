@@ -437,7 +437,7 @@ def _encode_draft(
     overlay_path = None
     back_overlay_path = None
     overlay_grade = ''
-    editorial_options = draft.editorial_options if html_template == 'editorial' else None
+    wildcard_options = draft.wildcard_options if html_template == 'wildcard' else None
     overlay_spec = None
     overlay_root = None
     overlay_job = None
@@ -486,7 +486,7 @@ def _encode_draft(
                     sum(audio.scene_duration(scene) for scene in draft.scenes),
                     features=features, safe_area=safe_area, scenes=draft.scenes,
                     creator_pack_overrides=effective_cp_overrides,
-                    **({'editorial_options': editorial_options} if editorial_options is not None else {}),
+                    **({'wildcard_options': wildcard_options} if wildcard_options is not None else {}),
                 )
                 if (
                     overlay_job
@@ -641,7 +641,6 @@ def _encode_draft(
                                 label, 1, w, h, overlay_grade,
                                 template=html_template or '', offset=offsets[i], total=clip_total,
                                 back_overlay_index=back_idx, matte_index=matte_idx,
-                                local_overlay_only=bool(editorial_options and editorial_options.local_overlay_only),
                             )
                             built = (picture + ';' + tail, label)
                         elif packaged:

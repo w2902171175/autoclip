@@ -2,13 +2,13 @@ export const HTML_TEMPLATE_CHOICES = ['editorial', 'street', 'news', 'cinema', '
 export type BuiltinTemplateChoice = (typeof HTML_TEMPLATE_CHOICES)[number]
 export type HtmlTemplateChoice = string
 export type EditingStyle = HtmlTemplateChoice
-export type EditorialSubtitleAlignment = 'left' | 'center' | 'right'
-export type EditorialOptions = {
+export type WildcardSubtitleAlignment = 'left' | 'center' | 'right'
+export type WildcardOptions = {
   local_overlay_only: boolean
-  subtitle_alignment: EditorialSubtitleAlignment
+  subtitle_alignment: WildcardSubtitleAlignment
 }
 
-export const DEFAULT_EDITORIAL_OPTIONS: EditorialOptions = {
+export const DEFAULT_WILDCARD_OPTIONS: WildcardOptions = {
   local_overlay_only: false,
   subtitle_alignment: 'left',
 }
@@ -52,12 +52,12 @@ export function chosenTemplate(value: string | undefined): HtmlTemplateChoice {
 type TemplateImportFields = {
   html_template?: HtmlTemplateChoice
   recommended_template?: HtmlTemplateChoice
-  editorial_local_overlay_only?: string
-  editorial_subtitle_alignment?: EditorialSubtitleAlignment
+  wildcard_local_overlay_only?: string
+  wildcard_subtitle_alignment?: WildcardSubtitleAlignment
 }
 
 /** Import fields for the HTML template. The flag-off path sends nothing. */
-export function templateImportFields(enabled: boolean, value: string | undefined, recommended?: string | null, options?: EditorialOptions | null): TemplateImportFields {
+export function templateImportFields(enabled: boolean, value: string | undefined, recommended?: string | null, options?: WildcardOptions | null): TemplateImportFields {
   if (!enabled) return {}
   const html_template = chosenTemplate(value)
   // Recommendation stays on the three scored styles. Additional templates are explicit choices.
@@ -65,9 +65,9 @@ export function templateImportFields(enabled: boolean, value: string | undefined
   return {
     html_template,
     ...(recommended_template ? { recommended_template } : {}),
-    ...(html_template === 'editorial' && options ? {
-      editorial_local_overlay_only: String(options.local_overlay_only),
-      editorial_subtitle_alignment: options.subtitle_alignment,
+    ...(html_template === 'wildcard' && options ? {
+      wildcard_local_overlay_only: String(options.local_overlay_only),
+      wildcard_subtitle_alignment: options.subtitle_alignment,
     } : {}),
   }
 }

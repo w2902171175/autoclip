@@ -1,0 +1,2 @@
+通配风改编自 AutoClip 内置杂志风（editorial）。源模板和本模板以 MIT 许可提供。
+字体采用 SIL Open Font License，许可文本位于 fonts 目录。

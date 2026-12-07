@@ -9,13 +9,13 @@ import { loadStylePreview, posterForTemplate } from './editingStyleMedia'
 import { beginStyleRecommendation, readStyle, subscribeStyle, type StyleSnapshot } from './editingStyleSession'
 import {
   PREVIEW_SECONDS, chosenTemplate, degradeFromEnvironment, intelMacFromHints, isBuiltinTemplate, selectionAfterRecommendation, supportsBackdrop,
-  type BuiltinTemplateChoice, type EditingStyle, type EditorialOptions, type HtmlTemplateChoice,
+  type BuiltinTemplateChoice, type EditingStyle, type WildcardOptions, type HtmlTemplateChoice,
 } from './editingStyle'
 import {
   exportTemplateUrl, installRemoteTemplate, resolveLocalizedCopy, syncTemplateCatalog, uninstallUserTemplate, updateTemplateVars, useTemplateCatalog,
   type TemplateCatalogItem,
 } from './templateCatalogClient'
-import EditorialOptionsControls from './EditorialOptionsControls'
+import WildcardOptionsControls from './WildcardOptionsControls'
 import TemplateCloneModal from './TemplateCloneModal'
 
 type InputKind = 'mouse' | 'keyboard'
@@ -75,7 +75,7 @@ function itemCategory(item: TemplateCatalogItem): string {
 }
 
 export default function EditingStylePicker({
-  value, disabled, onChange, sourceKey, url, file, editorialOptions, onEditorialOptionsChange,
+  value, disabled, onChange, sourceKey, url, file, wildcardOptions, onWildcardOptionsChange,
 }: {
   value: string | undefined
   disabled?: boolean
@@ -83,8 +83,8 @@ export default function EditingStylePicker({
   sourceKey: string | null
   url?: string
   file?: File | null
-  editorialOptions?: EditorialOptions | null
-  onEditorialOptionsChange: (next: EditorialOptions) => void
+  wildcardOptions?: WildcardOptions | null
+  onWildcardOptionsChange: (next: WildcardOptions) => void
 }) {
   const { items: catalogItems, installed, remote } = useTemplateCatalog()
   const [syncing, setSyncing] = useState(false)
@@ -899,8 +899,8 @@ export default function EditingStylePicker({
         </div>
       )
     })()}
-    {selected === 'editorial' && <EditorialOptionsControls value={editorialOptions} onChange={onEditorialOptionsChange} disabled={disabled} />}
-    {(catalogError || (sourceKey && (selected !== 'editorial' || loading || overridden || (recommendation && recommendation.reason_code !== 'default')))) && (
+    {selected === 'wildcard' && <WildcardOptionsControls value={wildcardOptions} onChange={onWildcardOptionsChange} disabled={disabled} />}
+    {(catalogError || (sourceKey && (selected !== 'wildcard' || loading || overridden || (recommendation && recommendation.reason_code !== 'default')))) && (
       <div className="studio-style-why" aria-live="polite">
         {catalogError ? <span>{catalogError}</span> : loading ? <span className="studio-style-why-wait">{t('editing_style.analyzing')}</span> : overridden && recommendation ? <>
           <b>{t('editing_style.override', { style: styleName(manual), recommended: styleName(recommendation.template) })}</b>

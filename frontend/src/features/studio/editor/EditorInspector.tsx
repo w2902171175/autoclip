@@ -24,6 +24,7 @@ import TemplateCloneModal from '../TemplateCloneModal'
 import type { FramingState } from '../DraftSettingsPanel'
 import { copyText } from '../outputShare'
 import FullTranscriptEditor from './FullTranscriptEditor'
+import WildcardOptionsControls from '../WildcardOptionsControls'
 import { buildOpeningHeadlinePatch, cuesInPlaybackOrder, cuesInScenes, formatTranscriptText, replaceTranscriptText, upsertEditableCueText, withoutEndingPunctuation, type SubtitlePreviewPosition } from './virtualTimeline'
 
 export type InspectorTab = 'frame' | 'captions' | 'cover'
@@ -315,6 +316,9 @@ export default function EditorInspector({
                     )
                   })}
                 </div>
+                {selectedTemplateId === 'wildcard' && (
+                  <WildcardOptionsControls value={draft.wildcard_options} onChange={wildcard_options => patch({ wildcard_options })} />
+                )}
               </div>
             )}
 

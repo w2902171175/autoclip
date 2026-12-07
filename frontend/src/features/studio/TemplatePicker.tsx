@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react'
 import { getLocale, t } from '../../i18n'
 import { trackTemplateOverride, trackTemplatePickerShown } from '../../analytics/studio'
 import { telemetryId } from '../../analytics/workflow'
-import EditorialOptionsControls from './EditorialOptionsControls'
+import WildcardOptionsControls from './WildcardOptionsControls'
 import EditingStylePicker from './EditingStylePicker'
-import { HTML_TEMPLATE_CHOICES, chosenTemplate, isBuiltinTemplate, templateImportFields, type BuiltinTemplateChoice, type EditorialOptions, type HtmlTemplateChoice } from './editingStyle'
+import { HTML_TEMPLATE_CHOICES, chosenTemplate, isBuiltinTemplate, templateImportFields, type BuiltinTemplateChoice, type WildcardOptions, type HtmlTemplateChoice } from './editingStyle'
 import { resolveLocalizedCopy, useTemplateCatalog } from './templateCatalogClient'
 
 export { HTML_TEMPLATE_CHOICES, chosenTemplate, templateImportFields }
@@ -19,7 +19,7 @@ const COPY: Record<BuiltinTemplateChoice, { name: string; hint: string }> = {
 }
 
 export default function TemplatePicker({
-  value, disabled, onChange, visual = false, sourceKey = null, url, file, sourceKind = 'none', editorialOptions, onEditorialOptionsChange,
+  value, disabled, onChange, visual = false, sourceKey = null, url, file, sourceKind = 'none', wildcardOptions, onWildcardOptionsChange,
 }: {
   value: string | undefined
   disabled?: boolean
@@ -29,8 +29,8 @@ export default function TemplatePicker({
   url?: string
   file?: File | null
   sourceKind?: 'link' | 'file' | 'none'
-  editorialOptions?: EditorialOptions | null
-  onEditorialOptionsChange: (next: EditorialOptions) => void
+  wildcardOptions?: WildcardOptions | null
+  onWildcardOptionsChange: (next: WildcardOptions) => void
 }) {
   const shown = useRef(false)
   const { installed } = useTemplateCatalog()
@@ -40,7 +40,7 @@ export default function TemplatePicker({
     trackTemplatePickerShown({ recommended: 'editorial', reason_code: 'default', flag_variant: 'text', source_kind: sourceKind, latency_ms: 0 })
   }, [visual, sourceKind])
   if (visual) {
-    return <EditingStylePicker value={value} disabled={disabled} onChange={onChange} sourceKey={sourceKey} url={url} file={file} editorialOptions={editorialOptions} onEditorialOptionsChange={onEditorialOptionsChange} />
+    return <EditingStylePicker value={value} disabled={disabled} onChange={onChange} sourceKey={sourceKey} url={url} file={file} wildcardOptions={wildcardOptions} onWildcardOptionsChange={onWildcardOptionsChange} />
   }
   const current = chosenTemplate(value)
   const locale = getLocale()
@@ -63,6 +63,6 @@ export default function TemplatePicker({
         </button>
       })}
     </div>
-    {current === 'editorial' && <EditorialOptionsControls value={editorialOptions} onChange={onEditorialOptionsChange} disabled={disabled} />}
+    {current === 'wildcard' && <WildcardOptionsControls value={wildcardOptions} onChange={onWildcardOptionsChange} disabled={disabled} />}
   </fieldset>
 }

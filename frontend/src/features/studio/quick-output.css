@@ -1453,12 +1453,12 @@
   line-height: 1.45;
 }
 
-.studio-editorial-options {
+.studio-wildcard-options {
   display: grid;
   gap: 10px;
 }
 
-.studio-editorial-option {
+.studio-wildcard-option {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

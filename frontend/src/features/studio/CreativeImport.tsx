@@ -607,7 +607,7 @@ export default function CreativeImport({ onImported, blocked = false, onBlocked,
       const portraitChosen = platforms.some(platform => !['bilibili', 'youtube_long', 'original'].includes(platform))
       const styleKey = templatesOn && visualOn && portraitChosen ? (effectiveSource === 'file' ? (file ? `file:${file.name}:${file.size}:${file.lastModified}` : null) : (url.trim() ? `url:${url.trim()}` : null)) : null
       const recommendation = visualOn && styleKey && readStyle().key === styleKey ? readStyle().result?.template : undefined
-      const templateFields = templateImportFields(templatesOn, options.html_template, recommendation, options.editorial_options)
+      const templateFields = templateImportFields(templatesOn, options.html_template, recommendation, options.wildcard_options)
       for (const [key, value] of Object.entries(templateFields)) body.append(key, value)
       if (autoEditFlag) {
         body.append('workflow_mode', workflowMode)
@@ -844,8 +844,8 @@ export default function CreativeImport({ onImported, blocked = false, onBlocked,
         file={file}
         sourceKind={effectiveSource === 'file' ? (file ? 'file' : 'none') : (url.trim() ? 'link' : 'none')}
         onChange={(html_template: HtmlTemplateChoice) => setOptions(current => ({...current, html_template}))}
-        editorialOptions={options.editorial_options}
-        onEditorialOptionsChange={editorial_options => setOptions(current => ({...current, editorial_options}))}
+        wildcardOptions={options.wildcard_options}
+        onWildcardOptionsChange={wildcard_options => setOptions(current => ({...current, wildcard_options}))}
       />}
       {!templatesOn && platforms.some(platform => !['bilibili', 'youtube_long', 'original'].includes(platform)) && <div className="studio-field"><span>{t('竖版版式')}</span><Select aria-label={t('竖版版式')} disabled={busy} value={options.portrait_style || 'auto'} options={[{value:'auto',label:t('按平台默认')},{value:'interview',label:t('访谈式（人物窗口）')},{value:'podcast',label:t('播客式（满屏）')}]} onChange={portrait_style=>setOptions({...options,portrait_style})}/><small>{t('仅调整竖版布局，字幕与发布文案语言仍按平台。')}</small></div>}
       {templatesOn && options.html_template === 'classic' && platforms.some(platform => !['bilibili', 'youtube_long', 'original'].includes(platform)) && <div className="studio-field"><span>{t('竖版版式')}</span><Select aria-label={t('竖版版式')} disabled={busy} value={options.portrait_style || 'auto'} options={[{value:'auto',label:t('按平台默认')},{value:'interview',label:t('访谈式（人物窗口）')},{value:'podcast',label:t('播客式（满屏）')}]} onChange={portrait_style=>setOptions({...options,portrait_style})}/><small>{t('仅调整竖版布局，字幕与发布文案语言仍按平台。')}</small></div>}

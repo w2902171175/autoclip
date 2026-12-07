@@ -13,7 +13,7 @@ from pathlib import Path
 from backend.core import llm_usage, project_cancellation
 from backend.services.studio import attempts, audio, intelligence, store
 from backend.services.studio.features import flag_enabled, resolve_features
-from backend.services.studio.models import Draft, EditorialOptions, Preferences, Scene
+from backend.services.studio.models import Draft, WildcardOptions, Preferences, Scene
 from backend.services.studio.project_completion import sync_project_completion
 from backend.services.studio.intelligence import analyze, make_drafts, VisionRequestError
 from backend.services.studio.render import render_draft
@@ -2596,9 +2596,9 @@ def _initial_derive(project_id, plan, video, generation, platforms, branding, sk
     _record_long_skips(platforms, base_drafts, skipped)
     from backend.services.studio.template_choice import selected_template
     chosen = selected_template(generation)
-    editorial_options = (
-        EditorialOptions.model_validate(generation['editorial_options'])
-        if chosen == 'editorial' and generation.get('editorial_options') is not None else None
+    wildcard_options = (
+        WildcardOptions.model_validate(generation['wildcard_options'])
+        if chosen == 'wildcard' and generation.get('wildcard_options') is not None else None
     )
     planned = []
     for base in base_drafts:
@@ -2642,8 +2642,8 @@ def _initial_derive(project_id, plan, video, generation, platforms, branding, sk
         )
         if use_html and chosen:
             draft = draft.model_copy(update={'html_template': chosen})
-        if editorial_options is not None and draft.aspect == 'portrait':
-            draft = draft.model_copy(update={'editorial_options': editorial_options})
+        if wildcard_options is not None and draft.aspect == 'portrait':
+            draft = draft.model_copy(update={'wildcard_options': wildcard_options})
         derived_drafts.append(draft.model_dump())
         variants.append({
             'id': uuid.uuid4().hex, 'draft_id': draft.id, 'draft_revision': draft.revision,
@@ -3086,8 +3086,8 @@ def _produce_on_demand(project_id, variant_id):
         )
         if use_html:
             value = {**value, 'html_template': chosen}
-            if chosen == 'editorial' and value.get('editorial_options') is None and generation.get('editorial_options'):
-                value['editorial_options'] = generation['editorial_options']
+            if chosen == 'wildcard' and value.get('wildcard_options') is None and generation.get('wildcard_options'):
+                value['wildcard_options'] = generation['wildcard_options']
         draft = _apply_strategy(
             value, strategy_id, burned_subtitles=burned, layout=_variant_picture_layout(value, framed, use_html),
             output_captions=_snapshotted_captions(generation),
@@ -3385,8 +3385,8 @@ def inspect_project(project_id, options, url=None, browser=None, *, producer=Non
             **({'motion_skin': options.motion_skin} if getattr(options, 'motion_skin', 'kinetic_frameless') not in (None, '', 'kinetic_frameless') else {}),
             **({'html_template': options.html_template} if getattr(options, 'html_template', None) else {}),
             **({'recommended_template': options.recommended_template} if getattr(options, 'recommended_template', None) else {}),
-            **({'editorial_options': options.editorial_options.model_dump()}
-               if getattr(options, 'html_template', None) == 'editorial' and getattr(options, 'editorial_options', None) else {}),
+            **({'wildcard_options': options.wildcard_options.model_dump()}
+               if getattr(options, 'html_template', None) == 'wildcard' and getattr(options, 'wildcard_options', None) else {}),
             **({'accepted_recommendation': options.html_template == options.recommended_template} if getattr(options, 'recommended_template', None) and getattr(options, 'html_template', None) else {}),
             **style,
             'features': resolve_features(features),
@@ -3727,11 +3727,11 @@ def _remake_layouts(data):
 
 
 def _add_confirmed_drafts(data, drafts):
-    from backend.services.studio.template_choice import manual_draft_template, manual_editorial_options
+    from backend.services.studio.template_choice import manual_draft_template, manual_wildcard_options
     choice = manual_draft_template(data)
-    editorial_options = manual_editorial_options(data)
+    wildcard_options = manual_wildcard_options(data)
     rows = [
-        {**d, 'html_template': choice, 'editorial_options': editorial_options, 'updated_at': store.now()}
+        {**d, 'html_template': choice, 'wildcard_options': wildcard_options, 'updated_at': store.now()}
         for d in drafts
     ]
     layouts = (data.get('plan') or {}).get('remake_layouts') or {}
