@@ -1,4 +1,5 @@
 import type { ImportOptions } from './types'
+import { templateImportFields } from './editingStyle'
 import { isVideoFile } from './pasteStart'
 
 export type BatchStatus = 'waiting' | 'uploading' | 'submitted' | 'invalid' | 'blocked' | 'unknown' | 'failed' | 'cancelled'
@@ -100,7 +101,8 @@ export function batchImportBody(item: BatchItem, settings: BatchSettings, flowId
   if (options.duration) body.append('duration', String(options.duration))
   if (options.workflow_mode) body.append('workflow_mode', options.workflow_mode)
   if (options.motion_skin) body.append('motion_skin', options.motion_skin)
-  if (template) body.append('html_template', template)
+  const templateFields = templateImportFields(Boolean(template), template, undefined, settings.options.editorial_options)
+  for (const [key, value] of Object.entries(templateFields)) body.append(key, value)
   if (item.window === 'first') { body.append('source_window_start', '0'); body.append('source_window_end', '1800') }
   body.append('features', JSON.stringify(features)); body.append('flow_id', flowId)
   // Independent of analytics IDs; browser-level retransmission reuses this same body.

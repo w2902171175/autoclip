@@ -215,6 +215,15 @@ class AudioTrack(BaseModel):
     provider: str = Field(default='', max_length=32)
 
 
+EditorialSubtitleAlignment = Literal['left', 'center', 'right']
+
+
+class EditorialOptions(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    local_overlay_only: bool = False
+    subtitle_alignment: EditorialSubtitleAlignment = 'left'
+
+
 class Draft(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
@@ -238,6 +247,7 @@ class Draft(BaseModel):
     title_y: float = Field(default=.12, ge=.06, le=.70, allow_inf_nan=False)
     title_accent: str | None = Field(default=None, pattern=r'^#[0-9a-fA-F]{6}$')
     subtitles: bool = True
+    strip_caption_punctuation: bool = False
     subtitle_style: Literal['clean', 'bold', 'box', 'accent'] = 'clean'
     original_audio: bool = True
     revision: int = Field(default=1, ge=1)
@@ -248,6 +258,7 @@ class Draft(BaseModel):
     parent_revision: int | None = Field(default=None, ge=1)
     # Frozen import choice for standalone drafts. Platform versions own their render settings.
     html_template: str | None = None
+    editorial_options: EditorialOptions | None = None
     creator_pack: dict | None = None
     packaging: Packaging | None = None
     # (top, bottom) of burned captions as fractions of the frame height, blurred out before layout:
@@ -413,6 +424,7 @@ class ImportOptions(BaseModel):
     max_clips: int | None = Field(default=None, ge=1, le=20)
     html_template: str | None = None
     recommended_template: str | None = None
+    editorial_options: EditorialOptions | None = None
     workflow_mode: Literal['clip', 'auto_edit'] = 'clip'
     motion_skin: Literal['kinetic_frameless', 'warm_paper_collage', 'swiss_editorial'] = 'kinetic_frameless'
     branding: BrandingOptions = Field(default_factory=BrandingOptions)

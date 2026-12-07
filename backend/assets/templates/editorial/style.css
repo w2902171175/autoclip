@@ -134,6 +134,35 @@ html, body {
 #en .w { color: rgba(244,239,230,.42); }
 #en .w.past { color: rgba(244,239,230,.9); }
 #en .w.now { color: #F2D98C; }
+
+#cap[data-caption-align] > :is(#zh, #en) {
+  width: max-content;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+#cap[data-caption-align] #zh .p.acc {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+#cap[data-caption-align="center"] > :is(#zh, #en) { margin-inline: auto; }
+#cap[data-caption-align="right"] > :is(#zh, #en) { margin-left: auto; }
+
+#cap[data-local-overlay="true"] > :is(#zh, #en):not(:empty) {
+  position: relative;
+  isolation: isolate;
+}
+#cap[data-local-overlay="true"] > :is(#zh, #en):not(:empty)::before {
+  content: "";
+  position: absolute;
+  inset: -5px -13px;
+  z-index: -1;
+  border-radius: 9px;
+  background: rgba(12, 10, 8, .70);
+  box-shadow: 0 0 10px rgba(12, 10, 8, .46);
+}
+body:has(#cap[data-local-overlay="true"]) :is(#kick, #trk, #gloss, #num, #folio) {
+  filter: drop-shadow(0 1px 5px #0c0a08) drop-shadow(0 0 8px rgba(12, 10, 8, .78));
+}
 #prog {
   /* ffmpeg drawbox paints this hairline. Leaving it in the overlay recaptures every frame. */
   position: absolute;

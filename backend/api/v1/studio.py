@@ -25,7 +25,7 @@ from backend.services.cover_brief import Options as CoverOptions
 from backend.services.platform_strategy import list_platform_strategies
 from backend.services.studio import store, jobs, intelligence
 from backend.services.studio.import_receipts import idempotent_import
-from backend.services.studio.models import Draft, CreateDraft, DuplicateDraft, ExportDraftRequest, RewriteRequest, Preferences, Language, Scene, ImportOptions, ConfirmPlan, AppendPlatformsRequest, PostCopy
+from backend.services.studio.models import Draft, CreateDraft, DuplicateDraft, ExportDraftRequest, RewriteRequest, Preferences, Language, Scene, ImportOptions, ConfirmPlan, AppendPlatformsRequest, PostCopy, EditorialOptions, EditorialSubtitleAlignment
 
 router = APIRouter()
 
@@ -287,6 +287,8 @@ async def import_visual(
     portrait_style: Literal['auto', 'interview', 'podcast'] = Form('auto'),
     html_template: Optional[str] = Form(None),
     recommended_template: Optional[str] = Form(None),
+    editorial_local_overlay_only: Optional[bool] = Form(None),
+    editorial_subtitle_alignment: Optional[EditorialSubtitleAlignment] = Form(None),
     workflow_mode: Literal['clip', 'auto_edit'] = Form('clip'),
     motion_skin: Literal['kinetic_frameless', 'warm_paper_collage', 'swiss_editorial'] = Form('kinetic_frameless'),
     brand_outro_enabled: bool = Form(True),
@@ -334,6 +336,12 @@ async def import_visual(
         raise HTTPException(422, f'不支持的剪辑风格: {html_template}')
     if recommended_template is not None and not template_registry.is_valid_style(recommended_template):
         raise HTTPException(422, f'不支持的推荐风格: {recommended_template}')
+    editorial_options = None
+    if html_template == 'editorial' and (editorial_local_overlay_only is not None or editorial_subtitle_alignment is not None):
+        editorial_options = EditorialOptions(
+            local_overlay_only=bool(editorial_local_overlay_only),
+            subtitle_alignment=editorial_subtitle_alignment or 'left',
+        )
     from backend.services.studio import readiness
     call(readiness.ensure_analysis_usable)
     if obs_capture_id:
@@ -342,7 +350,7 @@ async def import_visual(
             source_window_end=source_window_end,
             goal=goal, replay_source='obs', language=language, aspect=aspect, duration=duration, instruction=instruction,
             platforms=platforms, auto_start=auto_start, portrait_style=portrait_style, html_template=html_template,
-            recommended_template=recommended_template,
+            recommended_template=recommended_template, editorial_options=editorial_options,
             workflow_mode=workflow_mode,
             motion_skin=motion_skin,
             branding={'outro_enabled': brand_outro_enabled},
@@ -413,7 +421,7 @@ async def import_visual(
             source_window_end=source_window_end,
             goal=goal, replay_source='twitch_archive' if twitch_video_id else replay_source, language=language, aspect=aspect, duration=duration, instruction=instruction,
             platforms=platforms, auto_start=auto_start, portrait_style=portrait_style, html_template=html_template,
-            recommended_template=recommended_template,
+            recommended_template=recommended_template, editorial_options=editorial_options,
             workflow_mode=workflow_mode,
             motion_skin=motion_skin,
             branding={'outro_enabled': brand_outro_enabled},
@@ -971,6 +979,9 @@ def correct_plan(project_id: str, body: ImportOptions, db: Session = Depends(get
             for key in ('html_template', 'recommended_template'):
                 if key not in body.model_fields_set and saved.get(key):
                     retained[key] = saved[key]
+        if ('editorial_options' not in body.model_fields_set and saved.get('editorial_options')
+                and (retained.get('html_template') or body.html_template) == 'editorial'):
+            retained['editorial_options'] = saved['editorial_options']
         if 'replay_source' not in body.model_fields_set and saved.get('replay_source'):
             retained['replay_source'] = saved['replay_source']
         if retained:

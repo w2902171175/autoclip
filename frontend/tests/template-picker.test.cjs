@@ -27,6 +27,7 @@ function load() {
       }
       if (id === '../../analytics/workflow') return { telemetryId: () => 't-abc123def456' }
       if (id === './editingStyle') return styleExports
+      if (id === './EditorialOptionsControls') return { default: 'editorial-options' }
       if (id === './EditingStylePicker') return { default: () => null }
       if (id === './templateCatalogClient') return {
         resolveLocalizedCopy: (copy, _locale, fallback) => copy?.zh || copy?.en || fallback,
@@ -64,6 +65,9 @@ test('the import default is editorial and a change is an override event', () => 
   assert.deepEqual(fields(exports.templateImportFields(true, 'classic')), { html_template: 'classic' })
   const chosen = []
   const tree = exports.default({ value: undefined, onChange: next => chosen.push(next) })
+  assert.equal(nodes(tree).some(node => node.type === 'editorial-options'), true)
+  const street = exports.default({ value: 'street', onChange: () => {} })
+  assert.equal(nodes(street).some(node => node.type === 'editorial-options'), false)
   const buttons = nodes(tree).filter(node => node.type === 'button')
   assert.equal(buttons[0].props['aria-pressed'], true)
   buttons[1].props.onClick()

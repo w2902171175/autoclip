@@ -1262,6 +1262,14 @@ def save_draft(project_id, draft, *, create=False):
         if 'html_template' not in draft.model_fields_set:
             from backend.services.studio.template_choice import manual_draft_template
             value['html_template'] = existing.get('html_template') if existing else manual_draft_template(data)
+        if 'editorial_options' not in draft.model_fields_set:
+            from backend.services.studio.template_choice import manual_editorial_options
+            if existing:
+                value['editorial_options'] = existing.get('editorial_options')
+            elif value['html_template'] == 'editorial':
+                value['editorial_options'] = manual_editorial_options(data)
+        if existing and 'strip_caption_punctuation' not in draft.model_fields_set:
+            value['strip_caption_punctuation'] = existing.get('strip_caption_punctuation', False)
         value.update(revision=existing['revision'] + 1 if existing else 1, updated_at=now())
         data['drafts'] = [d for d in data['drafts'] if d['id'] != draft.id] + [value]
         return value
@@ -1280,6 +1288,10 @@ def duplicate_draft(project_id, request):
         value = request.draft.model_dump()
         if 'html_template' not in request.draft.model_fields_set:
             value['html_template'] = parent.get('html_template')
+        if 'editorial_options' not in request.draft.model_fields_set:
+            value['editorial_options'] = parent.get('editorial_options')
+        if 'strip_caption_punctuation' not in request.draft.model_fields_set:
+            value['strip_caption_punctuation'] = parent.get('strip_caption_punctuation', False)
         value.update(id=uuid.uuid4().hex, title=request.title, language=request.language,
                      revision=1, updated_at=now(), origin=parent.get('origin', 'manual'),
                      parent_draft_id=parent['id'], parent_revision=request.draft.revision)
@@ -1297,9 +1309,10 @@ def open_legacy_editor(project_id, draft, source_key, *, reuse_existing):
             linked = next((d for d in data['drafts'] if d['id'] == links.get(source_key)), None)
             if linked is not None:
                 return linked
-        from backend.services.studio.template_choice import manual_draft_template
+        from backend.services.studio.template_choice import manual_draft_template, manual_editorial_options
         result = draft.model_dump()
         result['html_template'] = manual_draft_template(data)
+        result['editorial_options'] = manual_editorial_options(data)
         result.update(revision=1, updated_at=now())
         data['drafts'].append(result)
         if reuse_existing:

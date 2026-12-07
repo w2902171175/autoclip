@@ -64,11 +64,14 @@
   function lineWidth(node) {
     var display = node.style.display;
     var whiteSpace = node.style.whiteSpace;
+    var maxWidth = node.style.maxWidth;
     node.style.display = "inline-block";
     node.style.whiteSpace = "nowrap";
+    node.style.maxWidth = "none";
     var width = node.scrollWidth;
     node.style.display = display;
     node.style.whiteSpace = whiteSpace;
+    node.style.maxWidth = maxWidth;
     var stroke = 0;
     if (window.getComputedStyle) {
       stroke = parseFloat(getComputedStyle(node).webkitTextStrokeWidth) || 0;
@@ -116,7 +119,7 @@
     ellipsisText(node, limit);
   }
 
-  function fit(node, start, floor, step, limit, face, allowTrim) {
+  function fit(node, start, floor, step, limit, face, allowTrim, singleLine) {
     if (!node || typeof node.scrollWidth !== "number") return;
     if (!faceReady(node, face)) {
       node.style.fontSize = start + "px";
@@ -127,6 +130,16 @@
     while (size > floor && lineWidth(node) > limit) {
       size -= step;
       node.style.fontSize = size + "px";
+    }
+    if (singleLine) {
+      // Keep the existing cue and timings. Shrink unusually wide lines only after
+      // the template's regular fitting range is exhausted.
+      var width = lineWidth(node);
+      while (size > 1 && width > limit) {
+        size = Math.max(1, Math.floor(size * limit / width));
+        node.style.fontSize = size + "px";
+        width = lineWidth(node);
+      }
     }
     if (allowTrim) trimTo(node, limit);
   }
@@ -228,6 +241,17 @@
     var cap = document.getElementById("cap");
     if (cap && cap.style) {
       cap.style.right = capRightInset() + "px";
+      if (cap.dataset) {
+        var options = data.editorial_options;
+        if (options) {
+          var alignment = options.subtitle_alignment;
+          cap.dataset.captionAlign = alignment === "center" || alignment === "right" ? alignment : "left";
+          cap.dataset.localOverlay = options.local_overlay_only === true ? "true" : "false";
+        } else {
+          delete cap.dataset.captionAlign;
+          delete cap.dataset.localOverlay;
+        }
+      }
     }
   }
 
@@ -273,9 +297,10 @@
       }
       zh.innerHTML = zhHtml(moment, t);
       en.innerHTML = enHtml(moment, t);
-      fit(zh, 52, 40, 2, limit, '500 52px "Noto Sans CJK SC"');
+      var singleLine = !!data.editorial_options;
+      fit(zh, 52, 40, 2, singleLine ? limit / POP[0] : limit, '500 52px "Noto Sans CJK SC"', false, singleLine);
       pop = popAt(moment, t);
-      fit(en, 36, 24, 2, limit, 'italic 36px "Instrument Serif"');
+      fit(en, 36, 24, 2, limit, 'italic 36px "Instrument Serif"', false, singleLine);
     } else {
       zh.innerHTML = "";
       en.innerHTML = "";
@@ -305,7 +330,8 @@
       step = (number.steps || 8) - 1;
     }
     document.getElementById("num").textContent = step < 0 || !number ? "" : String(Math.round(number.value * (step + 1) / (number.steps || 8))) + (number.unit || "");
-    zh.style.transformOrigin = "50% 60%";
+    var alignment = data.editorial_options && data.editorial_options.subtitle_alignment;
+    zh.style.transformOrigin = alignment === "left" ? "0% 60%" : alignment === "right" ? "100% 60%" : "50% 60%";
     zh.style.transform = pop === 1 ? "" : "scale(" + pop + ")";
     var headline = lines().map(function (line) { return line[0]; }).join("\n");
     return [headline, zh.innerHTML, en.innerHTML, card, String(step), pop.toFixed(3)].join("|");

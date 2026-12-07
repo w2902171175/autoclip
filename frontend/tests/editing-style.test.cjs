@@ -17,6 +17,21 @@ function load(rel) {
 const style = load('features/studio/editingStyle.ts')
 const workflow = require('./load-ts.cjs').loadTs(path.join(__dirname, '../src/analytics/workflow.ts'))
 
+test('only editorial imports send overlay and subtitle alignment preferences', () => {
+  const options = { local_overlay_only: true, subtitle_alignment: 'right' }
+  const fields = (enabled, template, settings) => JSON.parse(JSON.stringify(
+    style.templateImportFields(enabled, template, undefined, settings)
+  ))
+  assert.deepEqual(fields(true, 'editorial', options), {
+    html_template: 'editorial', editorial_local_overlay_only: 'true', editorial_subtitle_alignment: 'right',
+  })
+  for (const template of ['street', 'classic']) {
+    assert.deepEqual(fields(true, template, options), { html_template: template })
+  }
+  assert.deepEqual(fields(true, 'editorial'), { html_template: 'editorial' })
+  assert.deepEqual(fields(false, 'editorial', options), {})
+})
+
 test('a manual style wins and a bad recommendation stays editorial', () => {
   const decision = (manual, recommended, current) => JSON.parse(JSON.stringify(style.selectionAfterRecommendation(manual, recommended, current)))
   assert.deepEqual(decision('street', 'editorial', 'editorial'), { selected: 'street', apply: false })

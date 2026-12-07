@@ -13,7 +13,7 @@ from pathlib import Path
 from backend.core import llm_usage, project_cancellation
 from backend.services.studio import attempts, audio, intelligence, store
 from backend.services.studio.features import flag_enabled, resolve_features
-from backend.services.studio.models import Draft, Preferences, Scene
+from backend.services.studio.models import Draft, EditorialOptions, Preferences, Scene
 from backend.services.studio.project_completion import sync_project_completion
 from backend.services.studio.intelligence import analyze, make_drafts, VisionRequestError
 from backend.services.studio.render import render_draft
@@ -1937,6 +1937,17 @@ def _apply_framing(project_id, value, strategy_id, video, burned, cache, portrai
     return {**value, 'scenes': scenes, 'layout': layout}, framing
 
 
+def _variant_picture_layout(value, framing, use_html):
+    if not framing:
+        return None
+    if not use_html or framing == 'full_frame_captions':
+        return value.get('layout')
+    if framing == 'full_frame' and value.get('layout') != 'crop':
+        # Without a track, keep the speaker or slides in the frame while still painting the template.
+        return 'blur'
+    return 'crop'
+
+
 def _draft_source_language(value, cache) -> str:
     """Detect the clip's spoken/subtitle language from cached SRT rows (falling back to draft text)."""
     from backend.services.studio import packaging
@@ -2583,9 +2594,12 @@ def _initial_derive(project_id, plan, video, generation, platforms, branding, sk
         for strategy_id in platforms
     }
     _record_long_skips(platforms, base_drafts, skipped)
-    from backend.services.studio.template_choice import html_candidate_ids, selected_template
+    from backend.services.studio.template_choice import selected_template
     chosen = selected_template(generation)
-    html_ids = html_candidate_ids(base_drafts) if chosen else set()
+    editorial_options = (
+        EditorialOptions.model_validate(generation['editorial_options'])
+        if chosen == 'editorial' and generation.get('editorial_options') is not None else None
+    )
     planned = []
     for base in base_drafts:
         source_id = base['id']
@@ -2599,23 +2613,19 @@ def _initial_derive(project_id, plan, video, generation, platforms, branding, sk
                 continue
             value, trimmed = _fit_platform_limit(project_id, {**base, 'id': uuid.uuid4().hex, 'revision': 1}, strategy)
             now = source_id in automatic[strategy_id]
-            use_html = bool(chosen) and now and strategy.aspect == 'portrait' and source_id in html_ids
-            rank_fallback = bool(chosen) and now and strategy.aspect == 'portrait' and source_id not in html_ids
+            use_html = bool(chosen) and strategy.aspect == 'portrait'
             framed = None  # on-demand versions are framed and packaged when the user asks (produce_variant)
             if now:
                 with llm_usage.timed('framing'):
-                    # Rank skips the HTML overlay only. The picture uses the same 9:16
-                    # window as the selected template, not the classic 4:3 interview window.
                     value, framed = _apply_framing(
-                        project_id, value, strategy_id, video, burned, framing_cache,
-                        use_html or rank_fallback,
+                        project_id, value, strategy_id, video, burned, framing_cache, use_html,
                     )
-            planned.append((strategy_id, value, trimmed, framed, now, use_html, rank_fallback, source_id))
+            planned.append((strategy_id, value, trimmed, framed, now, use_html, source_id))
     with llm_usage.timed('packaging'):
-        _prefetch_packaging(project_id, [(strategy_id, value) for strategy_id, value, _, _, now, _, _, _source in planned if now], burned, packaging_cache)
+        _prefetch_packaging(project_id, [(strategy_id, value) for strategy_id, value, _, _, now, _, _source in planned if now], burned, packaging_cache)
     with llm_usage.timed('post_copy'):
-        posts = _posts_for(project_id, [(strategy_id, value) for strategy_id, value, _, _, now, _, _, _source in planned if now], packaging_cache)
-    for strategy_id, value, trimmed, framed, now, use_html, rank_fallback, source_id in planned:
+        posts = _posts_for(project_id, [(strategy_id, value) for strategy_id, value, _, _, now, _, _source in planned if now], packaging_cache)
+    for strategy_id, value, trimmed, framed, now, use_html, source_id in planned:
         src_lang = _draft_source_language(value, packaging_cache)
         burned_lang = packaging_cache.get('burned_language')
         if now:
@@ -2624,14 +2634,7 @@ def _initial_derive(project_id, plan, video, generation, platforms, branding, sk
                 value, strategy_id, posts.get((_content_key(value), strategy_id)),
                 source_lang=src_lang, burned_language=burned_lang,
             )
-        layout = 'crop' if use_html and framed != 'full_frame_captions' else (value.get('layout') if framed else None)
-        # Rank skips the overlay. Only the interview window is put back on the 9:16 crop.
-        # Blur stays blur. Burned-in captions stay on the classic fallback. A classic
-        # import never sets rank_fallback, so an explicit interview window stays.
-        if rank_fallback and framed != 'full_frame_captions' and layout == 'window':
-            # When speaker detection ran and confirmed no face track (full_frame), keep full width on
-            # a blurred 9:16 backdrop instead of blindly center-cropping off subjects/slides.
-            layout = 'blur' if framed == 'full_frame' else 'crop'
+        layout = _variant_picture_layout(value, framed, use_html)
         draft = _apply_strategy(
             value, strategy_id, burned_subtitles=burned, layout=layout,
             output_captions=_snapshotted_captions(generation),
@@ -2639,6 +2642,8 @@ def _initial_derive(project_id, plan, video, generation, platforms, branding, sk
         )
         if use_html and chosen:
             draft = draft.model_copy(update={'html_template': chosen})
+        if editorial_options is not None and draft.aspect == 'portrait':
+            draft = draft.model_copy(update={'editorial_options': editorial_options})
         derived_drafts.append(draft.model_dump())
         variants.append({
             'id': uuid.uuid4().hex, 'draft_id': draft.id, 'draft_revision': draft.revision,
@@ -2649,7 +2654,6 @@ def _initial_derive(project_id, plan, video, generation, platforms, branding, sk
             **({'framing': framed} if framed else {}),
             **({'post': posts[_content_key(value), strategy_id]} if (_content_key(value), strategy_id) in posts else {}),
             **({'html_template': chosen} if use_html else {}),
-            **({'html_fallback': 'rank', 'requested_template': chosen} if rank_fallback else {}),
         })
     _queue_best_first(variants)
     if not variants:
@@ -3066,9 +3070,10 @@ def _produce_on_demand(project_id, variant_id):
         strategy_id = variant['strategy_id']
         from backend.services.platform_strategy import platform_strategy
         from backend.services.studio.template_choice import selected_template
-        chosen = selected_template(state.get('generation'))
-        portrait_crop = bool(chosen) and platform_strategy(strategy_id).aspect == 'portrait'
-        value, framed = _apply_framing(project_id, raw, strategy_id, video, burned, {}, portrait_crop)
+        generation = state.get('generation') or {}
+        chosen = variant.get('html_template') or selected_template(generation)
+        use_html = template_registry.is_html_template(chosen) and platform_strategy(strategy_id).aspect == 'portrait'
+        value, framed = _apply_framing(project_id, raw, strategy_id, video, burned, {}, use_html)
         packaging_cache = {}
         _prefetch_packaging(project_id, [(strategy_id, value)], burned, packaging_cache)
         value = _apply_packaging(project_id, value, strategy_id, burned, packaging_cache)
@@ -3079,12 +3084,13 @@ def _produce_on_demand(project_id, variant_id):
             value, strategy_id, posts.get((_content_key(value), strategy_id)),
             source_lang=src_lang, burned_language=burned_lang,
         )
-        layout = value.get('layout') if framed else None
-        if portrait_crop and framed != 'full_frame_captions' and layout == 'window':
-            layout = 'blur' if framed == 'full_frame' else 'crop'
+        if use_html:
+            value = {**value, 'html_template': chosen}
+            if chosen == 'editorial' and value.get('editorial_options') is None and generation.get('editorial_options'):
+                value['editorial_options'] = generation['editorial_options']
         draft = _apply_strategy(
-            value, strategy_id, burned_subtitles=burned, layout=layout,
-            output_captions=_snapshotted_captions(state.get('generation')),
+            value, strategy_id, burned_subtitles=burned, layout=_variant_picture_layout(value, framed, use_html),
+            output_captions=_snapshotted_captions(generation),
             source_lang=src_lang, burned_language=burned_lang,
         ).model_dump()
 
@@ -3099,6 +3105,8 @@ def _produce_on_demand(project_id, variant_id):
                     data['drafts'][index] = {**draft, 'updated_at': store.now()}
             if framed:
                 target['framing'] = framed
+            if use_html:
+                target['html_template'] = chosen
             if (_content_key(value), strategy_id) in posts:
                 target['post'] = posts[_content_key(value), strategy_id]
             target['status'] = 'queued'  # ready: only now may a dispatcher render it
@@ -3377,6 +3385,8 @@ def inspect_project(project_id, options, url=None, browser=None, *, producer=Non
             **({'motion_skin': options.motion_skin} if getattr(options, 'motion_skin', 'kinetic_frameless') not in (None, '', 'kinetic_frameless') else {}),
             **({'html_template': options.html_template} if getattr(options, 'html_template', None) else {}),
             **({'recommended_template': options.recommended_template} if getattr(options, 'recommended_template', None) else {}),
+            **({'editorial_options': options.editorial_options.model_dump()}
+               if getattr(options, 'html_template', None) == 'editorial' and getattr(options, 'editorial_options', None) else {}),
             **({'accepted_recommendation': options.html_template == options.recommended_template} if getattr(options, 'recommended_template', None) and getattr(options, 'html_template', None) else {}),
             **style,
             'features': resolve_features(features),
@@ -3717,9 +3727,13 @@ def _remake_layouts(data):
 
 
 def _add_confirmed_drafts(data, drafts):
-    from backend.services.studio.template_choice import manual_draft_template
+    from backend.services.studio.template_choice import manual_draft_template, manual_editorial_options
     choice = manual_draft_template(data)
-    rows = [{**d, 'html_template': choice, 'updated_at': store.now()} for d in drafts]
+    editorial_options = manual_editorial_options(data)
+    rows = [
+        {**d, 'html_template': choice, 'editorial_options': editorial_options, 'updated_at': store.now()}
+        for d in drafts
+    ]
     layouts = (data.get('plan') or {}).get('remake_layouts') or {}
     for row in rows:
         layout = layouts.get(f"{row.get('origin')}:{row.get('aspect')}")

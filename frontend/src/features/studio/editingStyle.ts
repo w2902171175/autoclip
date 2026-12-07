@@ -2,6 +2,17 @@ export const HTML_TEMPLATE_CHOICES = ['editorial', 'street', 'news', 'cinema', '
 export type BuiltinTemplateChoice = (typeof HTML_TEMPLATE_CHOICES)[number]
 export type HtmlTemplateChoice = string
 export type EditingStyle = HtmlTemplateChoice
+export type EditorialSubtitleAlignment = 'left' | 'center' | 'right'
+export type EditorialOptions = {
+  local_overlay_only: boolean
+  subtitle_alignment: EditorialSubtitleAlignment
+}
+
+export const DEFAULT_EDITORIAL_OPTIONS: EditorialOptions = {
+  local_overlay_only: false,
+  subtitle_alignment: 'left',
+}
+
 export const DEFAULT_HTML_TEMPLATE: BuiltinTemplateChoice = 'editorial'
 export const TEMPLATE_SLUG_RE = /^[a-z][a-z0-9_-]{1,31}$/
 
@@ -38,13 +49,27 @@ export function chosenTemplate(value: string | undefined): HtmlTemplateChoice {
   return value && isValidTemplateChoice(value) ? value : DEFAULT_HTML_TEMPLATE
 }
 
+type TemplateImportFields = {
+  html_template?: HtmlTemplateChoice
+  recommended_template?: HtmlTemplateChoice
+  editorial_local_overlay_only?: string
+  editorial_subtitle_alignment?: EditorialSubtitleAlignment
+}
+
 /** Import fields for the HTML template. The flag-off path sends nothing. */
-export function templateImportFields(enabled: boolean, value: string | undefined, recommended?: string | null): { html_template?: HtmlTemplateChoice; recommended_template?: HtmlTemplateChoice } {
+export function templateImportFields(enabled: boolean, value: string | undefined, recommended?: string | null, options?: EditorialOptions | null): TemplateImportFields {
   if (!enabled) return {}
   const html_template = chosenTemplate(value)
-  const recommended_template = recommended === 'editorial' || recommended === 'street' || recommended === 'classic' ? recommended : undefined
   // Recommendation stays on the three scored styles. Additional templates are explicit choices.
-  return recommended_template ? { html_template, recommended_template } : { html_template }
+  const recommended_template = recommended === 'editorial' || recommended === 'street' || recommended === 'classic' ? recommended : undefined
+  return {
+    html_template,
+    ...(recommended_template ? { recommended_template } : {}),
+    ...(html_template === 'editorial' && options ? {
+      editorial_local_overlay_only: String(options.local_overlay_only),
+      editorial_subtitle_alignment: options.subtitle_alignment,
+    } : {}),
+  }
 }
 
 function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {

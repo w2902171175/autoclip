@@ -390,6 +390,23 @@ def test_scene_video_graph_window_layout_does_not_force_portrait_canvas_on_lands
     assert '1920' in graph and '1080' in graph
 
 
+def test_local_editorial_overlay_removes_only_the_base_treatment():
+    grade = 'eq=contrast=1.04'
+    default, _ = html.composite_tail('base', 1, 1080, 1920, grade, template='editorial', total=3)
+    local, _ = html.composite_tail(
+        'base', 1, 1080, 1920, grade, template='editorial', total=3, local_overlay_only=True,
+    )
+    assert grade in default and '[scrim]' in default
+    assert grade not in local and '[scrim]' not in local
+    assert '[1:v]' in local and '[paced]' in local
+
+    street, _ = html.composite_tail('base', 1, 1080, 1920, grade, template='street', total=3)
+    street_with_option, _ = html.composite_tail(
+        'base', 1, 1080, 1920, grade, template='street', total=3, local_overlay_only=True,
+    )
+    assert street_with_option == street
+
+
 def test_editorial_css_bounds_caption_and_accent_span_overflow():
     css = (TEMPLATE_DIR / 'style.css').read_text(encoding='utf-8')
     acc_block = css.split('#zh .p.acc {', 1)[1].split('}', 1)[0]

@@ -1453,6 +1453,19 @@
   line-height: 1.45;
 }
 
+.studio-editorial-options {
+  display: grid;
+  gap: 10px;
+}
+
+.studio-editorial-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
 .studio-style-why-wait,
 .studio-style-intel {
   color: var(--ac-sub);
